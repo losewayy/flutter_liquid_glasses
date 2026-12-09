@@ -20,12 +20,15 @@ void main() {
           ..setFloat(0, 100)
           ..setFloat(1, 80)
           ..setFloat(2, 12)
-          ..setFloat(3, 0)
-          ..setFloat(4, 1)
-          ..setFloat(5, 0.8)
-          ..setFloat(6, 0.4)
-          ..setFloat(7, 0.2)
-          ..setFloat(8, 0.5);
+          ..setFloat(3, 12)
+          ..setFloat(4, 12)
+          ..setFloat(5, 12)
+          ..setFloat(6, 0)
+          ..setFloat(7, 1)
+          ..setFloat(8, 0.8)
+          ..setFloat(9, 0.4)
+          ..setFloat(10, 0.2)
+          ..setFloat(11, 0.5);
         final recorder = ui.PictureRecorder();
         Canvas(recorder).drawRect(
           const Rect.fromLTWH(0, 0, 100, 80),

@@ -67,6 +67,12 @@ Stack(
   ],
 )
 
+// Docked sheet: only the top corners round; the lower edge stays flush.
+// copyWith(cornerRadius: 20) returns to a uniform radius.
+const sheet = GlassParams(
+  cornerRadii: GlassCornerRadii(topLeft: 24, topRight: 24),
+);
+
 // Interactive surface: press squash + drag-follow jelly + pointer glow.
 GlassPressSurface(
   params: GlassMaterials.composer(GlassTheme.of(context)).params,
@@ -109,14 +115,14 @@ Where we deviate, it's deliberate and documented:
 |---|---|---|
 | `refractionHeight` / `refractionAmount` | `lens(refractionHeight, refractionAmount)` | identical math; sign convention kept (negative = inward pull) |
 | `depthEffect` | `depthEffect` | identical |
-| `chromatic` (float, 0 = off) | `chromaticAberration` (bool, uniform fixed `1f`) | **deviation** — ours doubles as a strength multiplier |
+| `chromatic` (float, 0 = off) | `chromaticAberration` (bool, uniform fixed `1f`) | Custom surfaces expose a strength multiplier. The segmented thumb uses the upstream strength of 1 as its lens grows. |
 | `saturation`/`brightness`/`contrast` | `colorControls(brightness, contrast, saturation)` | identical matrix |
 | `tintColor` + `surfaceColor` | drawn as separate surface layers | folded into the shader pass |
 | highlight stroke/blur/alpha/angle/falloff | `Highlight(width, blurRadius, alpha, style)` | identical pipeline; upstream's `Ambient` style not ported (roadmap) |
 | `shadow*` | `InnerShadow` | identical technique |
 | `glow*` | `InteractiveHighlight` | identical weights (0.08 flat + 0.15 radial, radius = minDim·1.5) |
 | `GlassSpring` k/ζ | `DampedDragAnimation` spring specs | same constants, closed-form instead of `Animatable` |
-| `cornerRadius` (uniform) | `cornerRadii` (per-corner) | **simplification** — per-corner radii on the roadmap |
+| `cornerRadius` / `cornerRadii` | `cornerRadii` (per-corner) | Circular TL/TR/BR/BL radii for lens, decoration, content and fallback |
 
 ## Platform notes
 

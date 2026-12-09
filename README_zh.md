@@ -65,6 +65,12 @@ Stack(
   ],
 )
 
+// 贴底面板：只圆上面两个角。没设的角保留直角，每个半径最多取短边的一半。
+// copyWith(cornerRadius: 20) 切回统一圆角；示例里可直接切换“贴底面板”。
+const sheet = GlassParams(
+  cornerRadii: GlassCornerRadii(topLeft: 24, topRight: 24),
+);
+
 // 交互表面：按压形变 + 拖拽果冻 + 指针 glow。
 GlassPressSurface(
   params: GlassMaterials.composer(GlassTheme.of(context)).params,
@@ -105,14 +111,14 @@ showGlassMenu(context: context, anchor: pos, // 玻璃弹出菜单
 |---|---|---|
 | `refractionHeight` / `refractionAmount` | `lens(refractionHeight, refractionAmount)` | 数学一致；保留符号约定（负值 = 内吸） |
 | `depthEffect` | `depthEffect` | 一致 |
-| `chromatic`（float，0 = 关） | `chromaticAberration`（bool，uniform 固定 `1f`） | **偏差**——本包兼任强度系数 |
+| `chromatic`（float，0 = 关） | `chromaticAberration`（bool，uniform 固定 `1f`） | 普通玻璃可调强度；分段控件滑块按上游固定为 1，随按压变化的是折射带和位移。 |
 | `saturation`/`brightness`/`contrast` | `colorControls(brightness, contrast, saturation)` | 矩阵一致 |
 | `tintColor` + `surfaceColor` | 分开绘制的表面层 | 合并进 shader pass |
 | highlight stroke/blur/alpha/angle/falloff | `Highlight(width, blurRadius, alpha, style)` | 管线一致；上游 `Ambient` 风格未移植（roadmap） |
 | `shadow*` | `InnerShadow` | 技巧一致 |
 | `glow*` | `InteractiveHighlight` | 权重一致（0.08 平光 + 0.15 径向，半径 = minDim·1.5） |
 | `GlassSpring` k/ζ | `DampedDragAnimation` 弹簧规格 | 常数相同，闭式解替代 `Animatable` |
-| `cornerRadius`（统一） | `cornerRadii`（逐角） | **简化**——逐角半径在 roadmap |
+| `cornerRadius` / `cornerRadii` | `cornerRadii`（逐角） | 左上、右上、右下、左下分别控制折射、前景描边、内容和降级裁剪 |
 
 ## 平台说明
 
