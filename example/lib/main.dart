@@ -549,12 +549,34 @@ class _ControlPanel extends StatelessWidget {
             ),
           ),
           _section(s.lens),
+          FilterChip(
+            label: Text(s.zh ? '贴底面板 · 只圆上角' : 'Sheet · top corners only'),
+            selected: params.cornerRadii != null,
+            onSelected: (enabled) => onParam(
+              (p) => enabled
+                  ? p.copyWith(
+                      cornerRadius: 24,
+                      cornerRadii: const GlassCornerRadii(
+                        topLeft: 24,
+                        topRight: 24,
+                      ),
+                    )
+                  : p.copyWith(cornerRadius: p.cornerRadius),
+            ),
+          ),
           _slider(
             'cornerRadius',
             params.cornerRadius,
             0,
             48,
-            (v) => onParam((p) => p.copyWith(cornerRadius: v)),
+            (v) => onParam(
+              (p) => p.copyWith(
+                cornerRadius: v,
+                cornerRadii: p.cornerRadii == null
+                    ? null
+                    : GlassCornerRadii(topLeft: v, topRight: v),
+              ),
+            ),
           ),
           _slider(
             'refractionHeight',

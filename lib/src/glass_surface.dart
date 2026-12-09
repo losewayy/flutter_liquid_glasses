@@ -105,13 +105,13 @@ class _GlassSurfaceState extends State<GlassSurface> {
         widget.reduceTransparency ?? ReducedTransparencyScope.of(context);
     if (isReduced) {
       final opaqueSurface = ClipRRect(
-        borderRadius: BorderRadius.circular(widget.params.cornerRadius),
+        borderRadius: widget.params.borderRadius,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color:
                 (widget.fallbackColor ?? GlassTheme.of(context).fallbackSurface)
                     .withValues(alpha: 1),
-            borderRadius: BorderRadius.circular(widget.params.cornerRadius),
+            borderRadius: widget.params.borderRadius,
           ),
           child:
               widget.child ??
@@ -164,9 +164,16 @@ class _GlassSurfaceState extends State<GlassSurface> {
             : params,
         dpr: MediaQuery.devicePixelRatioOf(context),
         blurSigma: widget.blurSigma,
-        child:
-            widget.child ??
-            const SizedBox.expand(child: ColoredBox(color: Colors.transparent)),
+        child: widget.child == null
+            ? const SizedBox.expand(
+                child: ColoredBox(color: Colors.transparent),
+              )
+            : widget.params.cornerRadii == null
+            ? widget.child!
+            : ClipRRect(
+                borderRadius: widget.params.borderRadius,
+                child: widget.child,
+              ),
       ),
     );
   }
@@ -174,7 +181,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
   /// 非 Impeller 降级：blur+半透明近似磨砂（无折射/色散，诚实降级不伪造）。
   Widget _fallback() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.params.cornerRadius),
+      borderRadius: widget.params.borderRadius,
       child: BackdropFilter(
         filter: ui.ImageFilter.compose(
           outer: ui.ImageFilter.blur(

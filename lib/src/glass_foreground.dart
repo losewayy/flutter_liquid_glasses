@@ -103,10 +103,15 @@ class _GlassForegroundPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final p = params;
-    final radius = p.cornerRadius / dpr;
-    final shape = RRect.fromRectAndRadius(
+    final physical = p.borderRadius
+        .toRRect(Offset.zero & (size * dpr))
+        .scaleRadii();
+    final shape = RRect.fromRectAndCorners(
       Offset.zero & size,
-      Radius.circular(radius),
+      topLeft: Radius.circular(physical.tlRadiusX / dpr),
+      topRight: Radius.circular(physical.trRadiusX / dpr),
+      bottomRight: Radius.circular(physical.brRadiusX / dpr),
+      bottomLeft: Radius.circular(physical.blRadiusX / dpr),
     );
     final plain = p.highlightMode >= 1.5 || shader == null;
     if (p.highlightAlpha > 0 &&
@@ -125,13 +130,16 @@ class _GlassForegroundPainter extends CustomPainter {
         shader!
           ..setFloat(0, size.width)
           ..setFloat(1, size.height)
-          ..setFloat(2, radius)
-          ..setFloat(3, p.highlightAngle)
-          ..setFloat(4, p.highlightFalloff)
-          ..setFloat(5, p.highlightColor[0])
-          ..setFloat(6, p.highlightColor[1])
-          ..setFloat(7, p.highlightColor[2])
-          ..setFloat(8, p.highlightAlpha);
+          ..setFloat(2, shape.tlRadiusX)
+          ..setFloat(3, shape.trRadiusX)
+          ..setFloat(4, shape.brRadiusX)
+          ..setFloat(5, shape.blRadiusX)
+          ..setFloat(6, p.highlightAngle)
+          ..setFloat(7, p.highlightFalloff)
+          ..setFloat(8, p.highlightColor[0])
+          ..setFloat(9, p.highlightColor[1])
+          ..setFloat(10, p.highlightColor[2])
+          ..setFloat(11, p.highlightAlpha);
         paint.shader = shader;
       }
       if (p.highlightBlur > 0) {

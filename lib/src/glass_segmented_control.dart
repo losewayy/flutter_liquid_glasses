@@ -5,6 +5,7 @@ import 'glass_params.dart';
 import 'glass_spring.dart';
 import 'glass_surface.dart';
 import 'glass_theme.dart';
+import 'segmented_thumb_material.dart';
 
 /// One option in a [GlassSegmentedControl].
 class GlassSegment<T> {
@@ -328,26 +329,11 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
       shadowOffsetY: 4 * hs,
     );
 
-    // Thumb — upstream indicator: lens(10dp·p, 14dp·p, chromatic=true),
-    // no blur, no vibrancy; highlight/shadow/dim all modulated by p.
-    // onDrawSurface draws two rects — dim@0.10·(1−p) then black@0.03·p —
-    // folded here into a single surface overlay (gray value lerps with p).
-    final wa = 0.10 * (1 - p);
-    final ba = 0.03 * p;
-    final sa = wa + ba;
-    final srgb = sa > 0 ? wa / sa : 1.0;
-    final thumbParams = GlassParams(
-      cornerRadius: _thumbH / 2,
-      refractionHeight: 10 * hs * p,
-      refractionAmount: -14 * hs * p,
-      chromatic: p,
-      saturation: 1.0,
-      surfaceColor: [srgb, srgb, srgb, sa],
-      highlightStroke: 0.5,
-      highlightAlpha: .5 * p,
-      shadowAlpha: .1 * p,
-      shadowBlur: 24 * hs,
-      shadowOffsetY: 4 * hs,
+    final thumbParams = segmentedThumbMaterial(
+      brightness: MediaQuery.platformBrightnessOf(context),
+      progress: p,
+      trackHeight: h,
+      thumbHeight: _thumbH,
     );
 
     return LayoutBuilder(

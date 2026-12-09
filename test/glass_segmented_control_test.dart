@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_liquid_glasses/flutter_liquid_glasses.dart';
+import 'package:flutter_liquid_glasses/src/segmented_thumb_material.dart';
 
 Widget _app({required int selected, required ValueChanged<int> onChanged}) {
   return GlassTheme(
@@ -26,6 +27,92 @@ Widget _app({required int selected, required ValueChanged<int> onChanged}) {
 }
 
 void main() {
+  test('thumb material equals two sequential source-over draws', () {
+    for (final brightness in Brightness.values) {
+      for (final p in [0.0, .5, 1.0]) {
+        final m = segmentedThumbMaterial(
+          brightness: brightness,
+          progress: p,
+          trackHeight: 64,
+          thumbHeight: 56,
+        );
+        final a = m.surfaceColor[3];
+        final dimGray = brightness == Brightness.dark ? 1.0 : 0.0;
+        for (final background in [0.0, .31, 1.0]) {
+          final dimmed =
+              background * (1 - .10 * (1 - p)) + dimGray * .10 * (1 - p);
+          for (final channel in m.surfaceColor.take(3)) {
+            expect(
+              background * (1 - a) + channel * a,
+              closeTo(dimmed * (1 - .03 * p), 1e-12),
+            );
+          }
+        }
+        expect(a, closeTo(1 - (1 - .10 * (1 - p)) * (1 - .03 * p), 1e-12));
+        expect(m.refractionHeight, 10 * p);
+        expect(m.refractionAmount, -14 * p);
+        expect(m.chromatic, 1);
+      }
+    }
+  });
+
+  testWidgets(
+    'live thumb follows brightness and keeps its full fringe during press',
+    (tester) async {
+      GlassParams thumb() => tester
+          .widgetList<GlassSurface>(
+            find.descendant(
+              of: find.byType(GlassSegmentedControl<int>),
+              matching: find.byType(GlassSurface),
+            ),
+          )
+          .last
+          .params;
+      for (final brightness in Brightness.values) {
+        await tester.pumpWidget(
+          MediaQuery(
+            key: ValueKey(brightness),
+            data: MediaQueryData(platformBrightness: brightness),
+            child: _app(selected: 0, onChanged: (_) {}),
+          ),
+        );
+        final idle = thumb();
+        // A release spring can settle a fraction above zero.
+        expect(
+          idle.surfaceColor.take(3),
+          everyElement(
+            closeTo(brightness == Brightness.light ? 0.0 : 1.0, 1e-7),
+          ),
+        );
+        expect(idle.surfaceColor[3], closeTo(.10, 1e-7));
+        expect(idle.refractionHeight, closeTo(0, 1e-5));
+        final gesture = await tester.startGesture(
+          tester.getRect(find.byType(GlassSegmentedControl<int>)).centerLeft +
+              const Offset(30, 0),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        final middle = thumb();
+        // The default 36dp track scales the native 10dp lens height by 36/64.
+        final press = middle.refractionHeight / (10 * 36 / 64);
+        expect(press, allOf(greaterThan(0), lessThan(1)));
+        expect(middle.chromatic, 1);
+        expect(
+          middle.surfaceColor[3],
+          closeTo(1 - (1 - .1 * (1 - press)) * (1 - .03 * press), 1e-12),
+        );
+        expect(
+          middle.surfaceColor[0],
+          brightness == Brightness.light ? 0.0 : isPositive,
+        );
+        await tester.pumpAndSettle();
+        expect(thumb().surfaceColor[3], closeTo(.03, 1e-4));
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('tap on a segment fires onChanged with its value', (
     tester,
   ) async {

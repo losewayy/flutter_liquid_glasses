@@ -1,6 +1,68 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show BorderRadius;
+
+/// Circular radii at physical (not start/end) corners, in logical pixels.
+/// Each corner is limited to half the shorter side at paint time, matching
+/// the quadrant-based SDF of the lens. Zero makes a square corner.
+@immutable
+class GlassCornerRadii {
+  const GlassCornerRadii({
+    this.topLeft = 0,
+    this.topRight = 0,
+    this.bottomRight = 0,
+    this.bottomLeft = 0,
+  }) : assert(topLeft >= 0 && topLeft < double.infinity),
+       assert(topRight >= 0 && topRight < double.infinity),
+       assert(bottomRight >= 0 && bottomRight < double.infinity),
+       assert(bottomLeft >= 0 && bottomLeft < double.infinity);
+
+  final double topLeft, topRight, bottomRight, bottomLeft;
+
+  GlassCornerRadii _scale(double factor) => GlassCornerRadii(
+    topLeft: topLeft * factor,
+    topRight: topRight * factor,
+    bottomRight: bottomRight * factor,
+    bottomLeft: bottomLeft * factor,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlassCornerRadii &&
+      topLeft == other.topLeft &&
+      topRight == other.topRight &&
+      bottomRight == other.bottomRight &&
+      bottomLeft == other.bottomLeft;
+  @override
+  int get hashCode => Object.hash(topLeft, topRight, bottomRight, bottomLeft);
+}
+
+// BorderRadius normally lets a single large radius spill across a quadrant.
+// The glass SDF chooses its radius by quadrant, so clips, strokes and shadow
+// masks must apply the same independent size cap even on very small widgets.
+class _GlassBorderRadius extends BorderRadius {
+  _GlassBorderRadius(GlassCornerRadii r)
+    : super.only(
+        topLeft: ui.Radius.circular(r.topLeft),
+        topRight: ui.Radius.circular(r.topRight),
+        bottomRight: ui.Radius.circular(r.bottomRight),
+        bottomLeft: ui.Radius.circular(r.bottomLeft),
+      );
+
+  @override
+  ui.RRect toRRect(ui.Rect rect) {
+    final maxR = rect.shortestSide / 2;
+    ui.Radius cap(ui.Radius r) => ui.Radius.circular(r.x.clamp(0.0, maxR));
+    return ui.RRect.fromRectAndCorners(
+      rect,
+      topLeft: cap(topLeft),
+      topRight: cap(topRight),
+      bottomRight: cap(bottomRight),
+      bottomLeft: cap(bottomLeft),
+    );
+  }
+}
 
 /// 液态玻璃参数组：背景采样 shader 与内容上方的高光/内阴影共用。
 ///
@@ -10,6 +72,7 @@ import 'package:flutter/foundation.dart';
 class GlassParams {
   const GlassParams({
     this.cornerRadius = 20,
+    this.cornerRadii,
     this.refractionHeight = 12,
     this.refractionAmount = -24,
     this.depthEffect = 0,
@@ -37,7 +100,15 @@ class GlassParams {
     this.glowAlpha = 0,
   });
 
+  /// Uniform radius, used unless [cornerRadii] overrides it.
   final double cornerRadius;
+  final GlassCornerRadii? cornerRadii;
+
+  /// Shared by content clips, shadow silhouettes, borders and lens uniforms.
+  BorderRadius get borderRadius => cornerRadii == null
+      ? BorderRadius.circular(cornerRadius)
+      : _GlassBorderRadius(cornerRadii!);
+
   final double refractionHeight;
   final double refractionAmount;
   final double depthEffect;
@@ -72,6 +143,7 @@ class GlassParams {
     assert(dpr.isFinite && dpr > 0);
     return GlassParams(
       cornerRadius: cornerRadius * dpr,
+      cornerRadii: cornerRadii?._scale(dpr),
       refractionHeight: refractionHeight * dpr,
       refractionAmount: refractionAmount * dpr,
       depthEffect: depthEffect,
@@ -133,8 +205,11 @@ class GlassParams {
 
   /// 交互层只改几何与指尖光，其余参数原样带过去——避免调用方为了动一下 glow
   /// 就重抄一遍十几项折射参数（抄漏一项就静默改材质）。
+  /// Passing [cornerRadius] alone switches back to uniform corners. Other
+  /// updates preserve the current shape. An explicit [cornerRadii] wins.
   GlassParams copyWith({
     double? cornerRadius,
+    GlassCornerRadii? cornerRadii,
     double? refractionHeight,
     double? refractionAmount,
     double? depthEffect,
@@ -163,6 +238,8 @@ class GlassParams {
   }) {
     return GlassParams(
       cornerRadius: cornerRadius ?? this.cornerRadius,
+      cornerRadii:
+          cornerRadii ?? (cornerRadius == null ? this.cornerRadii : null),
       refractionHeight: refractionHeight ?? this.refractionHeight,
       refractionAmount: refractionAmount ?? this.refractionAmount,
       depthEffect: depthEffect ?? this.depthEffect,
@@ -201,20 +278,18 @@ class GlassParams {
     double h, {
     bool backdropColorControlled = false,
   }) {
-    // Degenerate capsule guard: an SDF radius beyond min(w,h)/2 makes the
-    // rounded-rect distance field turn inside-out. Clamp at the uniform
-    // boundary so every caller (and any future per-corner radii) is safe.
-    final maxR = (w < h ? w : h) * 0.5;
-    final r = cornerRadius.clamp(0.0, maxR);
+    final shape = borderRadius
+        .toRRect(ui.Rect.fromLTWH(0, 0, w, h))
+        .scaleRadii();
     shader
       ..setFloat(2, originX)
       ..setFloat(3, originY)
       ..setFloat(4, w)
       ..setFloat(5, h)
-      ..setFloat(6, r)
-      ..setFloat(7, r)
-      ..setFloat(8, r)
-      ..setFloat(9, r)
+      ..setFloat(6, shape.tlRadiusX)
+      ..setFloat(7, shape.trRadiusX)
+      ..setFloat(8, shape.brRadiusX)
+      ..setFloat(9, shape.blRadiusX)
       ..setFloat(10, refractionHeight)
       ..setFloat(11, refractionAmount)
       ..setFloat(12, depthEffect)
@@ -242,6 +317,7 @@ class GlassParams {
   bool operator ==(Object other) =>
       other is GlassParams &&
       other.cornerRadius == cornerRadius &&
+      other.cornerRadii == cornerRadii &&
       other.refractionHeight == refractionHeight &&
       other.refractionAmount == refractionAmount &&
       other.depthEffect == depthEffect &&
@@ -271,6 +347,7 @@ class GlassParams {
   @override
   int get hashCode => Object.hashAll([
     cornerRadius,
+    cornerRadii,
     refractionHeight,
     refractionAmount,
     depthEffect,

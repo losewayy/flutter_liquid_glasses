@@ -1,3 +1,12 @@
+## Unreleased
+
+- Match the segmented thumb's two theme-aware surface draws and full-strength
+  dispersion while its lens grows. The track and custom glass recipes are unchanged.
+
+- Allow four independent circular corners on glass surfaces, press decorations
+  and their fallbacks. Existing uniform radius presets remain unchanged.
+- Add a top-rounded sheet toggle to the example playground.
+
 ## 0.1.3
 
 - Restore verbatim Apache-2.0 license text so license detection works.

@@ -4,7 +4,7 @@
 // Kyant directional highlight. The host draws/blurs/clips the actual outline;
 // this shader supplies only its rounded-rectangle normal lighting.
 uniform vec2 u_size;
-uniform float u_radius;
+uniform vec4 u_radii; // TL, TR, BR, BL
 uniform float u_angle;
 uniform float u_falloff;
 uniform vec4 u_color;
@@ -13,7 +13,9 @@ out vec4 fragColor;
 void main() {
     vec2 halfSize = u_size * 0.5;
     vec2 p = FlutterFragCoord().xy - halfSize;
-    float radius = min(u_radius * 1.5, min(halfSize.x, halfSize.y));
+    float cornerRadius = p.y <= 0.0 ? (p.x < 0.0 ? u_radii.x : u_radii.y)
+                                     : (p.x < 0.0 ? u_radii.w : u_radii.z);
+    float radius = min(cornerRadius * 1.5, min(halfSize.x, halfSize.y));
     vec2 q = abs(p) - (halfSize - vec2(radius));
     vec2 corner = max(q, vec2(0.0));
     vec2 grad;

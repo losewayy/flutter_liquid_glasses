@@ -346,8 +346,7 @@ class _GlassPressSurfaceState extends State<GlassPressSurface>
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final radius = widget.params.cornerRadius;
-    final corners = BorderRadius.circular(radius);
+    final corners = widget.params.borderRadius;
     final outerShadow = widget.outerShadow;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -392,7 +391,7 @@ class _GlassPressSurfaceState extends State<GlassPressSurface>
                 child: CustomPaint(
                   painter: outerShadow == null
                       ? null
-                      : _GlassOuterShadowPainter(radius, outerShadow),
+                      : _GlassOuterShadowPainter(corners, outerShadow),
                   child: GlassForeground(
                     params:
                         (_reduceTransparency
@@ -446,18 +445,15 @@ class _GlassPressSurfaceState extends State<GlassPressSurface>
 }
 
 class _GlassOuterShadowPainter extends CustomPainter {
-  const _GlassOuterShadowPainter(this.radius, this.shadow);
+  const _GlassOuterShadowPainter(this.corners, this.shadow);
 
-  final double radius;
+  final BorderRadius corners;
   final BoxShadow shadow;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || shadow.color.a == 0) return;
-    final shape = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(radius),
-    );
+    final shape = corners.toRRect(Offset.zero & size).scaleRadii();
     final cast = shape.shift(shadow.offset).inflate(shadow.spreadRadius);
     final bounds = shape.outerRect.expandToInclude(
       cast.outerRect.inflate(shadow.blurSigma * 4 + 1),
@@ -473,5 +469,5 @@ class _GlassOuterShadowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GlassOuterShadowPainter oldDelegate) =>
-      radius != oldDelegate.radius || shadow != oldDelegate.shadow;
+      corners != oldDelegate.corners || shadow != oldDelegate.shadow;
 }
